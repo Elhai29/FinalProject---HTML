@@ -10,7 +10,14 @@ export default function App() {
   const [breedsMap, setBreedsMap] = useState<BreedsMap>({});
   const [loadingBreeds, setLoadingBreeds] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [favorites, setFavorites] = useState<string[]>([]);
 
+  const handleToggleFavorite = (breed: string): void => {
+    if (!breed) return;
+    setFavorites((prev) =>
+      prev.includes(breed) ? prev.filter((item) => item !== breed) : [...prev, breed]
+    );
+  };
   useEffect(() => {
     let isMounted = true;
     async function loadBreeds(): Promise<void> {

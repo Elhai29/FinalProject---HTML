@@ -25,7 +25,14 @@ export default function ExplorerPage({
   const [images, setImages] = useState<string[]>([]);
   const [loadingImages, setLoadingImages] = useState<boolean>(false);
   const [modalImage, setModalImage] = useState<string | null>(null);
+  const [favorites, setFavorites] = useState<string[]>([]);
 
+  const handleToggleFavorite = (breed: string): void => {
+    if (!breed) return;
+    setFavorites((prev) =>
+      prev.includes(breed) ? prev.filter((item) => item !== breed) : [...prev, breed]
+    );
+  };
   const tabBreeds = useMemo<string[]>(() => {
     const breedsInTab = getBreedsForTab(breedsMap, activeTab);
     if (!searchQuery.trim()) return breedsInTab;
@@ -227,47 +234,26 @@ export default function ExplorerPage({
 
       {selectedBreed && (
         <section className="gallery-section">
-          <div className="gallery-toolbar">
-            <div>
-              <h2 className="selected-breed-title">
-                🐾 {selectedBreed.toUpperCase()}{' '}
-                {selectedSubBreed && <span>/ {selectedSubBreed.toUpperCase()}</span>}
-              </h2>
-            </div>
-            <button
-              className="btn-secondary"
-              onClick={() => loadImagesForSelection(selectedBreed, selectedSubBreed)}
-              disabled={loadingImages}
-            >
-              🔄 טען תמונות חדשות
-            </button>
-          </div>
+  <div className="gallery-toolbar">
+    <div>
+      <h2 className="selected-breed-title">
+        🐾 {selectedBreed.toUpperCase()}
+      </h2>
+    </div>
 
-          {loadingImages ? (
-            <div className="status-box">
-              <p>שולף תמונות של {selectedBreed}...</p>
-            </div>
-          ) : (
-            <div className="images-grid">
-              {images.map((imgUrl, idx) => (
-                <div
-                  key={`${imgUrl}-${idx}`}
-                  className="image-card"
-                  onClick={() => setModalImage(imgUrl)}
-                >
-                  <img
-                    src={imgUrl}
-                    alt={`${selectedBreed} ${selectedSubBreed}`}
-                    loading="lazy"
-                  />
-                  <div className="image-card-overlay">
-                    <span>🔍 הגדל תמונה</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
+    <div className="gallery-actions">
+      <FavoriteButton
+        breed={selectedBreed}
+        isFavorite={favorites.includes(selectedBreed)}
+        onToggleFavorite={onToggleFavorite}
+      />
+      <button type="button" className="btn-secondary" onClick={handleRefreshImages}>
+        🔄 טען תמונות חדשות
+      </button>
+    </div>
+  </div>
+  {/* ...images-grid */}
+</section>
       )}
 
       <ImageModal

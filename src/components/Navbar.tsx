@@ -3,9 +3,10 @@ import { NavLink, Link } from '../router';
 
 export interface NavbarProps {
   totalBreeds: number;
+  favoritesCount: number;
 }
 
-export default function Navbar({ totalBreeds }: NavbarProps) {
+export default function Navbar({ totalBreeds, favoritesCount }: NavbarProps) {
   return (
     <header className="navbar">
       <div className="navbar-container">
@@ -29,9 +30,12 @@ export default function Navbar({ totalBreeds }: NavbarProps) {
             to="/explorer"
             className={({ isActive }) => (isActive ? 'nav-item active' : 'nav-item')}
           >
-            🐾 קטלוג גזעים (העבודה)
+            🐾 קטלוג גזעים
             {totalBreeds > 0 && <span className="nav-badge">{totalBreeds}</span>}
           </NavLink>
+          <span className="nav-item favorites-counter" aria-label="מספר גזעים מועדפים">
+            ★ מועדפים: <span className="nav-badge">{favoritesCount}</span>
+          </span>
         </nav>
       </div>
     </header>
