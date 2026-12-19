@@ -1,71 +1,103 @@
-import React, { useEffect, useState } from 'react';
-import { Routes, Route } from './router';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Route, Routes, useNavigate } from './router';
 import Navbar from './components/Navbar';
 import LandingPage from './pages/LandingPage';
 import ExplorerPage from './pages/ExplorerPage';
-import { fetchAllBreeds } from './services/dogApi';
-import type { BreedsMap } from './services/dogApi';
+import BreedDetailsPage from './pages/BreedDetailsPage';
+import NotFoundPage from './pages/NotFoundPage';
+import { fetchAllBreeds, type BreedsMap } from './services/dogApi';
+
+const FAVORITES_STORAGE_KEY = 'dogceo_favorites';
+
+function loadInitialFavorites(): string[] {
+  try {
+    const raw = localStorage.getItem(FAVORITES_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((item): item is string => typeof item === 'string')
+      : [];
+  } catch {
+    return [];
+  }
+}
 
 export default function App() {
+  const navigate = useNavigate();
+
   const [breedsMap, setBreedsMap] = useState<BreedsMap>({});
   const [loadingBreeds, setLoadingBreeds] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [favorites, setFavorites] = useState<string[]>([]);
+  const [favorites, setFavorites] = useState<string[]>(loadInitialFavorites);
+  const [isFavoritesOpen, setIsFavoritesOpen] = useState<boolean>(false);
+
+  useEffect(() => {
+    let isActive = true;
+    setLoadingBreeds(true);
+    setError(null);
+
+    fetchAllBreeds()
+      .then((data) => {
+        if (!isActive) return;
+        setBreedsMap(data);
+      })
+      .catch((err: unknown) => {
+        if (!isActive) return;
+        const message =
+          err instanceof Error ? err.message : 'שגיאה בטעינת רשימת הגזעים.';
+        setError(message);
+      })
+      .finally(() => {
+        if (!isActive) return;
+        setLoadingBreeds(false);
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(favorites));
+    } catch {
+      // התעלם משגיאות אחסון מקומי (למשל מצב גלישה פרטי)
+    }
+  }, [favorites]);
+
+  const totalBreeds = useMemo(
+    () => Object.keys(breedsMap).length,
+    [breedsMap]
+  );
 
   const handleToggleFavorite = (breed: string): void => {
     if (!breed) return;
     setFavorites((prev) =>
-      prev.includes(breed) ? prev.filter((item) => item !== breed) : [...prev, breed]
+      prev.includes(breed)
+        ? prev.filter((item) => item !== breed)
+        : [...prev, breed]
     );
   };
-  useEffect(() => {
-    let isMounted = true;
-    async function loadBreeds(): Promise<void> {
-      try {
-        setLoadingBreeds(true);
-        const data = await fetchAllBreeds();
-        if (isMounted) {
-          setBreedsMap(data);
-          setError(null);
-        }
-      } catch (err: unknown) {
-        if (isMounted) {
-          const errorMessage =
-            err instanceof Error ? err.message : '׳³ֲ©׳³ג€™׳³ג„¢׳³ֲ׳³ג€ ׳³ג€˜׳³ֻ׳³ֲ¢׳³ג„¢׳³ֲ ׳³ֳ— ׳³ג€׳³ֲ ׳³ֳ—׳³ג€¢׳³ֲ ׳³ג„¢׳³ֲ';
-          setError(errorMessage);
-        }
-      } finally {
-        if (isMounted) {
-          setLoadingBreeds(false);
-        }
-      }
-    }
-    loadBreeds();
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  const totalBreeds: number = Object.keys(breedsMap).length;
-  const totalSubBreeds: number = Object.values(breedsMap).reduce(
-    (sum, subList) => sum + subList.length,
-    0
-  );
 
   return (
     <div className="app-wrapper">
-      <Navbar totalBreeds={totalBreeds} />
+      <Navbar
+        totalBreeds={totalBreeds}
+        favoritesCount={favorites.length}
+        onOpenFavorites={() => setIsFavoritesOpen(true)}
+      />
+
       <main className="main-content">
         <Routes>
-          <Route path="/breed/:name" element={<BreedDetailsPage />} />
-          <Route path="*" element={<NotFoundPage />} />
           <Route
             path="/"
             element={
               <LandingPage
-                totalBreeds={totalBreeds}
-                totalSubBreeds={totalSubBreeds}
-                loading={loadingBreeds}
+                breedsMap={breedsMap}
+                loadingBreeds={loadingBreeds}
+                error={error}
+                favorites={favorites}
+                onToggleFavorite={handleToggleFavorite}
               />
             }
           />
@@ -76,14 +108,80 @@ export default function App() {
                 breedsMap={breedsMap}
                 loadingBreeds={loadingBreeds}
                 error={error}
+                favorites={favorites}
+                onToggleFavorite={handleToggleFavorite}
               />
             }
           />
+          <Route
+            path="/breed/:breed"
+            element={
+              <BreedDetailsPage
+                breedsMap={breedsMap}
+                loadingBreeds={loadingBreeds}
+                favorites={favorites}
+                onToggleFavorite={handleToggleFavorite}
+              />
+            }
+          />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
-      <footer className="app-footer">
-        <p>נבנה באמצעות React + TypeScript + Vite | מבוסס על Dog CEO API 🐾</p>
-      </footer>
+
+      {isFavoritesOpen && (
+        <div
+          className="favorites-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="הגזעים המועדפים שלי"
+          onClick={() => setIsFavoritesOpen(false)}
+        >
+          <div
+            className="favorites-modal"
+            dir="rtl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="favorites-modal-header">
+              <h3>הגזעים המועדפים שלי ({favorites.length})</h3>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => setIsFavoritesOpen(false)}
+              >
+                סגור
+              </button>
+            </div>
+
+            {favorites.length === 0 ? (
+              <p className="status-text">עדיין לא הוספת גזעים למועדפים.</p>
+            ) : (
+              <div className="favorites-list">
+                {favorites.map((breed) => (
+                  <div key={breed} className="favorite-item">
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => {
+                        setIsFavoritesOpen(false);
+                        navigate(`/breed/${breed}`);
+                      }}
+                    >
+                      {breed}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => handleToggleFavorite(breed)}
+                    >
+                      הסר
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

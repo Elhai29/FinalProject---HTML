@@ -35,7 +35,6 @@ function matchPath(pattern: string, currentPath: string): { matched: boolean; pa
       return { matched: false, params: {} };
     }
   }
-
   return { matched: true, params };
 }
 
@@ -81,7 +80,7 @@ export function useParams<T extends Record<string, string> = Record<string, stri
   const { path } = useContext(RouterContext);
   const parts = path.split('/').filter(Boolean);
   if (parts[0] === 'breed' && parts[1]) {
-    return { name: decodeURIComponent(parts[1]) } as T;
+    return { name: decodeURIComponent(parts[1]) } as unknown as T;
   }
   return {} as T;
 }

@@ -1,92 +1,114 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import FavoriteButton from '../components/FavoriteButton';
+import ImageModal from '../components/ImageModal';
+import { useNavigate } from '../router';
 import {
   DOG_TABS,
-  getBreedsForTab,
   fetchBreedImages,
+  getBreedsForTab,
+  type BreedsMap,
+  type DogTabId,
 } from '../services/dogApi';
-import type { BreedsMap, DogTabId } from '../services/dogApi';
-import ImageModal from '../components/ImageModal';
 
 export interface ExplorerPageProps {
   breedsMap: BreedsMap;
   loadingBreeds: boolean;
   error: string | null;
+  favorites: string[];
+  onToggleFavorite: (breed: string) => void;
 }
 
 export default function ExplorerPage({
   breedsMap,
   loadingBreeds,
   error,
+  favorites = [],
+  onToggleFavorite,
 }: ExplorerPageProps) {
+  const navigate = useNavigate();
+
   const [activeTab, setActiveTab] = useState<DogTabId>(DOG_TABS[0].id);
   const [selectedBreed, setSelectedBreed] = useState<string>('');
   const [selectedSubBreed, setSelectedSubBreed] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [images, setImages] = useState<string[]>([]);
   const [loadingImages, setLoadingImages] = useState<boolean>(false);
+  const [refreshTick, setRefreshTick] = useState<number>(0);
   const [modalImage, setModalImage] = useState<string | null>(null);
-  const [favorites, setFavorites] = useState<string[]>([]);
 
-  const handleToggleFavorite = (breed: string): void => {
-    if (!breed) return;
-    setFavorites((prev) =>
-      prev.includes(breed) ? prev.filter((item) => item !== breed) : [...prev, breed]
-    );
-  };
+  const currentTabInfo = useMemo(
+    () => DOG_TABS.find((tab) => tab.id === activeTab) || DOG_TABS[0],
+    [activeTab]
+  );
+
   const tabBreeds = useMemo<string[]>(() => {
     const breedsInTab = getBreedsForTab(breedsMap, activeTab);
-    if (!searchQuery.trim()) return breedsInTab;
-    return breedsInTab.filter((b) =>
-      b.toLowerCase().includes(searchQuery.trim().toLowerCase())
-    );
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return breedsInTab;
+    return breedsInTab.filter((breed) => breed.toLowerCase().includes(query));
   }, [breedsMap, activeTab, searchQuery]);
 
+  // בחירת גזע ברירת מחדל כשמחליפים לשונית או סינון
   useEffect(() => {
-    const breedsInCurrentTab = getBreedsForTab(breedsMap, activeTab);
-    if (breedsInCurrentTab.length > 0) {
-      setSelectedBreed(breedsInCurrentTab[0]);
-      setSelectedSubBreed('');
-    } else {
+    if (tabBreeds.length === 0) {
       setSelectedBreed('');
       setSelectedSubBreed('');
-    }
-  }, [activeTab, breedsMap]);
-
-  const loadImagesForSelection = async (breed: string, subBreed: string): Promise<void> => {
-    if (!breed) return;
-    try {
-      setLoadingImages(true);
-      const imgs = await fetchBreedImages(breed, subBreed, 8);
-      setImages(imgs);
-    } catch {
       setImages([]);
-    } finally {
-      setLoadingImages(false);
+      return;
     }
-  };
 
-  useEffect(() => {
-    if (selectedBreed) {
-      loadImagesForSelection(selectedBreed, selectedSubBreed);
+    if (!selectedBreed || !tabBreeds.includes(selectedBreed)) {
+      setSelectedBreed(tabBreeds[0]);
+      setSelectedSubBreed('');
     }
-  }, [selectedBreed, selectedSubBreed]);
-
-  const currentTabInfo = DOG_TABS.find((t) => t.id === activeTab) || DOG_TABS[0];
-  const subBreeds: string[] = selectedBreed ? breedsMap[selectedBreed] || [] : [];
+  }, [tabBreeds, selectedBreed]);
 
   const currentBreedIndex = tabBreeds.indexOf(selectedBreed);
+
   const handlePrevBreed = (): void => {
     if (currentBreedIndex > 0) {
       setSelectedBreed(tabBreeds[currentBreedIndex - 1]);
       setSelectedSubBreed('');
     }
   };
+
   const handleNextBreed = (): void => {
     if (currentBreedIndex >= 0 && currentBreedIndex < tabBreeds.length - 1) {
       setSelectedBreed(tabBreeds[currentBreedIndex + 1]);
       setSelectedSubBreed('');
     }
   };
+
+  const subBreeds = useMemo<string[]>(
+    () => (selectedBreed ? breedsMap[selectedBreed] ?? [] : []),
+    [breedsMap, selectedBreed]
+  );
+
+  // טעינת תמונות עבור הגזע / תת-הגזע הנבחר + תמיכה ברענון
+  useEffect(() => {
+    if (!selectedBreed) {
+      setImages([]);
+      return;
+    }
+
+    let isActive = true;
+    setLoadingImages(true);
+
+    fetchBreedImages(selectedBreed, selectedSubBreed, 12)
+      .then((urls) => {
+        if (isActive) setImages(urls);
+      })
+      .catch(() => {
+        if (isActive) setImages([]);
+      })
+      .finally(() => {
+        if (isActive) setLoadingImages(false);
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, [selectedBreed, selectedSubBreed, refreshTick]);
 
   if (loadingBreeds) {
     return (
@@ -99,108 +121,108 @@ export default function ExplorerPage({
   if (error) {
     return (
       <div className="status-box error-box" role="alert">
-        <h2>⚠️ שגיאה בטעינת הנתונים</h2>
+        <h2>שגיאה בטעינת הנתונים</h2>
         <p>{error}</p>
       </div>
     );
   }
 
+  const displayBreedTitle = selectedSubBreed
+    ? `${selectedBreed} (${selectedSubBreed})`
+    : selectedBreed;
+
   return (
-    <div className="explorer-page">
-      <div className="explorer-header">
-        <div>
-          <h1>קטלוג גזעי הכלבים</h1>
-          <p>בחרו לשונית של סוג כלבים ודפדפו בין הגזעים ותתי-הגזעים השונים</p>
+    <div className="explorer-page" dir="rtl">
+      <section className="tabs-header">
+        <div className="tabs-list" role="tablist" aria-label="קטגוריות גזעים">
+          {DOG_TABS.map((tab) => {
+            const isActive = tab.id === activeTab;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                className={`tab-btn ${isActive ? 'active' : ''}`}
+                onClick={() => {
+                  setActiveTab(tab.id);
+                  setSelectedSubBreed('');
+                }}
+              >
+                <span className="tab-icon">{tab.icon}</span>
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
-        <div className="search-wrapper">
-          <input
-            type="text"
-            placeholder="חיפוש גזע בלשונית (באנגלית, למשל: pug)..."
-            value={searchQuery}
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-              setSearchQuery(e.target.value)
+
+        <p className="tab-description">{currentTabInfo.description}</p>
+      </section>
+
+      <section className="explorer-controls">
+        <input
+          type="search"
+          className="search-input"
+          placeholder="חפש גזע בלשונית..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          aria-label="חיפוש גזע"
+        />
+
+        <div className="breed-stepper">
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={handlePrevBreed}
+            disabled={currentBreedIndex <= 0}
+          >
+            הקודם
+          </button>
+
+          <span className="stepper-counter">
+            {tabBreeds.length > 0 && currentBreedIndex >= 0
+              ? `${currentBreedIndex + 1} מתוך ${tabBreeds.length}`
+              : `0 מתוך ${tabBreeds.length}`}
+          </span>
+
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={handleNextBreed}
+            disabled={
+              currentBreedIndex === -1 ||
+              currentBreedIndex >= tabBreeds.length - 1
             }
-            className="search-input"
-            aria-label="חיפוש גזע"
-          />
+          >
+            הבא
+          </button>
         </div>
-      </div>
+      </section>
 
-      <div className="tabs-bar" role="tablist" aria-label="סוגי כלבים">
-        {DOG_TABS.map((tab) => {
-          const count = getBreedsForTab(breedsMap, tab.id).length;
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              role="tab"
-              aria-selected={isActive}
-              className={`tab-btn ${isActive ? 'active' : ''}`}
-              onClick={() => {
-                setActiveTab(tab.id);
-                setSearchQuery('');
-              }}
-            >
-              <span className="tab-icon">{tab.icon}</span>
-              <span className="tab-label">{tab.label}</span>
-              <span className="tab-count">{count}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="tab-banner">
-        <p>{currentTabInfo.description}</p>
-      </div>
-
-      <section className="breeds-selector-section" aria-label="בחירת גזע בלשונית">
-        <div className="selector-header">
-          <h2>גזעים בלשונית &quot;{currentTabInfo.label}&quot;:</h2>
-          <div className="breed-Quick-nav">
-            <button
-              className="btn-nav-step"
-              onClick={handlePrevBreed}
-              disabled={currentBreedIndex <= 0}
-            >
-              → הגזע הקודם
-            </button>
-            <span className="step-indicator">
-              {tabBreeds.length > 0
-                ? `${currentBreedIndex + 1} מתוך ${tabBreeds.length}`
-                : '0 גזעים'}
-            </span>
-            <button
-              className="btn-nav-step"
-              onClick={handleNextBreed}
-              disabled={
-                currentBreedIndex === -1 || currentBreedIndex >= tabBreeds.length - 1
-              }
-            >
-              הגזע הבא ←
-            </button>
-          </div>
-        </div>
+      <section className="breeds-bar">
+        <h2>גזעים בלשונית &quot;{currentTabInfo.label}&quot;:</h2>
 
         {tabBreeds.length === 0 ? (
-          <p className="empty-msg">לא נמצאו גזעים התואמים לחיפוש שלך בלשונית זו.</p>
+          <p className="status-text">לא נמצאו גזעים התואמים לחיפוש.</p>
         ) : (
-          <div className="breed-pills-container">
+          <div className="breeds-pills">
             {tabBreeds.map((breed) => {
-              const subCount = (breedsMap[breed] || []).length;
+              const subCount = breedsMap[breed]?.length ?? 0;
+              const isSelected = breed === selectedBreed;
+
               return (
                 <button
                   key={breed}
-                  className={`breed-pill ${selectedBreed === breed ? 'selected' : ''}`}
+                  type="button"
+                  className={`breed-pill ${isSelected ? 'active' : ''}`}
                   onClick={() => {
                     setSelectedBreed(breed);
                     setSelectedSubBreed('');
                   }}
                 >
-                  <span className="breed-name">{breed}</span>
+                  <span>{breed}</span>
                   {subCount > 0 && (
-                    <span className="sub-badge" title={`${subCount} תתי-גזעים`}>
-                      +{subCount}
-                    </span>
+                    <span className="sub-count">({subCount})</span>
                   )}
                 </button>
               );
@@ -210,18 +232,21 @@ export default function ExplorerPage({
       </section>
 
       {subBreeds.length > 0 && (
-        <section className="subbreeds-section" aria-label="תתי גזעים">
-          <h3>תתי-גזעים של {selectedBreed.toUpperCase()}:</h3>
+        <section className="subbreeds-bar">
+          <h3>תת-גזעים עבור {selectedBreed}:</h3>
           <div className="subbreed-pills">
             <button
+              type="button"
               className={`sub-pill ${selectedSubBreed === '' ? 'active' : ''}`}
               onClick={() => setSelectedSubBreed('')}
             >
               כל הווריאציות ({subBreeds.length})
             </button>
+
             {subBreeds.map((sub) => (
               <button
                 key={sub}
+                type="button"
                 className={`sub-pill ${selectedSubBreed === sub ? 'active' : ''}`}
                 onClick={() => setSelectedSubBreed(sub)}
               >
@@ -234,29 +259,60 @@ export default function ExplorerPage({
 
       {selectedBreed && (
         <section className="gallery-section">
-  <div className="gallery-toolbar">
-    <div>
-      <h2 className="selected-breed-title">
-        🐾 {selectedBreed.toUpperCase()}
-      </h2>
-    </div>
+          <div className="gallery-toolbar">
+            <h2>{displayBreedTitle}</h2>
 
-    <div className="gallery-actions">
-      <FavoriteButton
-        breed={selectedBreed}
-        isFavorite={favorites.includes(selectedBreed)}
-        onToggleFavorite={onToggleFavorite}
-      />
-      <button type="button" className="btn-secondary" onClick={handleRefreshImages}>
-        🔄 טען תמונות חדשות
-      </button>
-      <button type="button" className="btn-secondary" onClick={() => navigate(`/breed/${selectedBreed}`)}>
-      לעמוד הגזע ({selectedBreed})
-    </button>
-    </div>
-  </div>
-  {/* ...images-grid */}
-</section>
+            <div className="gallery-actions">
+              <FavoriteButton
+                breed={selectedBreed}
+                isFavorite={favorites.includes(selectedBreed)}
+                onToggleFavorite={onToggleFavorite}
+              />
+
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => setRefreshTick((prev) => prev + 1)}
+                disabled={loadingImages}
+              >
+                טען תמונות חדשות
+              </button>
+
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => navigate(`/breed/${selectedBreed}`)}
+              >
+                עמוד הגזע ({selectedBreed})
+              </button>
+            </div>
+          </div>
+
+          {loadingImages ? (
+            <div className="status-box" role="status">
+              <p>טוען תמונות...</p>
+            </div>
+          ) : images.length === 0 ? (
+            <p className="status-text">לא נמצאו תמונות עבור הגזע שנבחר.</p>
+          ) : (
+            <div className="images-grid">
+              {images.map((url) => (
+                <button
+                  key={url}
+                  type="button"
+                  className="image-card"
+                  onClick={() => setModalImage(url)}
+                >
+                  <img
+                    src={url}
+                    alt={`${displayBreedTitle} dog`}
+                    loading="lazy"
+                  />
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
       )}
 
       <ImageModal

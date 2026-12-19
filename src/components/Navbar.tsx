@@ -1,41 +1,62 @@
 import React from 'react';
-import { NavLink, Link } from '../router';
+import { NavLink } from '../router';
 
 export interface NavbarProps {
   totalBreeds: number;
   favoritesCount: number;
+  onOpenFavorites: () => void;
 }
 
-export default function Navbar({ totalBreeds, favoritesCount }: NavbarProps) {
+export default function Navbar({
+  totalBreeds,
+  favoritesCount,
+  onOpenFavorites,
+}: NavbarProps) {
   return (
-    <header className="navbar">
+    <header className="navbar" dir="rtl">
       <div className="navbar-container">
-        <Link to="/" className="navbar-brand">
-          <span className="brand-icon">🐕</span>
-          <div className="brand-text">
-            <span className="brand-title">DogCEO</span>
-            <span className="brand-subtitle">Breed Explorer TS</span>
-          </div>
-        </Link>
+        <NavLink to="/" className="navbar-brand" end>
+          <span className="brand-icon" aria-hidden="true">
+            🐾
+          </span>
+          <span className="brand-text">
+            <strong>DogCEO</strong>
+            <small>Breed Explorer TS</small>
+          </span>
+        </NavLink>
 
         <nav className="navbar-links" aria-label="ניווט ראשי">
           <NavLink
             to="/"
             end
-            className={({ isActive }) => (isActive ? 'nav-item active' : 'nav-item')}
+            className={({ isActive }) =>
+              `nav-item ${isActive ? 'active' : ''}`
+            }
           >
-            🏠 דף נחיתה
+            דף נחיתה
           </NavLink>
+
           <NavLink
             to="/explorer"
-            className={({ isActive }) => (isActive ? 'nav-item active' : 'nav-item')}
+            className={({ isActive }) =>
+              `nav-item ${isActive ? 'active' : ''}`
+            }
           >
-            🐾 קטלוג גזעים
-            {totalBreeds > 0 && <span className="nav-badge">{totalBreeds}</span>}
+            קטלוג גזעים
+            {totalBreeds > 0 && (
+              <span className="nav-badge">{totalBreeds}</span>
+            )}
           </NavLink>
-          <span className="nav-item favorites-counter" aria-label="מספר גזעים מועדפים">
-            ★ מועדפים: <span className="nav-badge">{favoritesCount}</span>
-          </span>
+
+          <button
+            type="button"
+            className="nav-item favorites-btn"
+            aria-label="צפייה בגזעים מועדפים"
+            onClick={onOpenFavorites}
+          >
+            <span>★ מועדפים</span>
+            <span className="nav-badge">{favoritesCount}</span>
+          </button>
         </nav>
       </div>
     </header>
