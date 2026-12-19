@@ -8,6 +8,15 @@ import NotFoundPage from './pages/NotFoundPage';
 import { fetchAllBreeds, type BreedsMap } from './services/dogApi';
 
 const FAVORITES_STORAGE_KEY = 'dogceo_favorites';
+const totalSubBreeds = useMemo(
+  () =>
+    Object.values(breedsMap).reduce<number>(
+      (sum, subBreeds) =>
+        sum + (Array.isArray(subBreeds) ? subBreeds.length : 0),
+      0
+    ),
+  [breedsMap]
+);
 
 function loadInitialFavorites(): string[] {
   try {
@@ -93,14 +102,13 @@ export default function App() {
             path="/"
             element={
               <LandingPage
-                breedsMap={breedsMap}
-                loadingBreeds={loadingBreeds}
-                error={error}
-                favorites={favorites}
-                onToggleFavorite={handleToggleFavorite}
+                totalBreeds={totalBreeds}
+                totalSubBreeds={totalSubBreeds}
+                loading={loadingBreeds}
               />
             }
           />
+          <Route path="/breed/:breed" element={<BreedDetailsPage />} />
           <Route
             path="/explorer"
             element={

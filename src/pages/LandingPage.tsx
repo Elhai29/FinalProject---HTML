@@ -6,7 +6,15 @@ export interface LandingPageProps {
   totalSubBreeds: number;
   loading: boolean;
 }
-
+const totalSubBreeds = useMemo(
+  () =>
+    Object.values(breedsMap).reduce<number>(
+      (sum, subBreeds) =>
+        sum + (Array.isArray(subBreeds) ? subBreeds.length : 0),
+      0
+    ),
+  [breedsMap]
+);
 export default function LandingPage({
   totalBreeds,
   totalSubBreeds,
