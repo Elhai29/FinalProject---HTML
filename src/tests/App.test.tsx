@@ -55,7 +55,7 @@ describe('App Routing & Tabs Integration Tests (TS)', () => {
     fireEvent.click(ctaBtn);
 
     await waitFor(() => {
-      expect(screen.getByRole('tablist', { name: /סוגי כלבים/i })).toBeInTheDocument();
+      expect(screen.getByRole('tablist', { name: /קטגוריות גזעים/i })).toBeInTheDocument();
     });
   });
 
@@ -73,10 +73,9 @@ describe('App Routing & Tabs Integration Tests (TS)', () => {
     const huskyBtn = await screen.findByRole('button', { name: /husky/i });
     fireEvent.click(huskyBtn);
 
-    // בדיקת כותרת הגזע הנבחר בלבד כדי למנוע כפילויות
     await waitFor(() => {
-      const breedTitle = document.querySelector('.selected-breed-title');
-      expect(breedTitle?.textContent).toMatch(/HUSKY/i);
+      const galleryHeading = document.querySelector('.gallery-toolbar h2');
+      expect(galleryHeading?.textContent).toMatch(/husky/i);
     });
   });
 });

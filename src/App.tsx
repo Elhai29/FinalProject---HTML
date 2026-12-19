@@ -8,15 +8,6 @@ import NotFoundPage from './pages/NotFoundPage';
 import { fetchAllBreeds, type BreedsMap } from './services/dogApi';
 
 const FAVORITES_STORAGE_KEY = 'dogceo_favorites';
-const totalSubBreeds = useMemo(
-  () =>
-    Object.values(breedsMap).reduce<number>(
-      (sum, subBreeds) =>
-        sum + (Array.isArray(subBreeds) ? subBreeds.length : 0),
-      0
-    ),
-  [breedsMap]
-);
 
 function loadInitialFavorites(): string[] {
   try {
@@ -75,10 +66,19 @@ export default function App() {
   }, [favorites]);
 
   const totalBreeds = useMemo(
-    () => Object.keys(breedsMap).length,
-    [breedsMap]
-  );
+  () => Object.keys(breedsMap).length,
+  [breedsMap]
+);
 
+const totalSubBreeds = useMemo(
+  () =>
+    Object.values(breedsMap).reduce<number>(
+      (sum, subBreeds) =>
+        sum + (Array.isArray(subBreeds) ? subBreeds.length : 0),
+      0
+    ),
+  [breedsMap]
+);
   const handleToggleFavorite = (breed: string): void => {
     if (!breed) return;
     setFavorites((prev) =>
@@ -122,11 +122,12 @@ export default function App() {
             }
           />
           <Route
-            path="/breed/:breed"
+            path="/explorer"
             element={
-              <BreedDetailsPage
+              <ExplorerPage
                 breedsMap={breedsMap}
                 loadingBreeds={loadingBreeds}
+                error={error}
                 favorites={favorites}
                 onToggleFavorite={handleToggleFavorite}
               />
