@@ -108,7 +108,7 @@ const totalSubBreeds = useMemo(
               />
             }
           />
-          <Route path="/breed/:breed" element={<BreedDetailsPage />} />
+          <Route path="/breed/:name" element={<BreedDetailsPage />} />
           <Route
             path="/explorer"
             element={

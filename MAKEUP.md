@@ -1,32 +1,38 @@
-# מטלת ההשלמה - MAKEUP.md
+# MAKEUP — תיעוד שינויים, ניתוב, TypeScript ובדיקות (DogCEO Explorer TS)
 
-## משימה 2: ניתוב לעמוד פרטי גזע (`/breed/:name`) ועמוד 404
+## 1. סקירה כללית
+פרויקט **DogCEO Explorer** בנוי ב-**React 18**, **TypeScript**, **Vite** ו-**Vitest**, ומתחבר ל-Dog CEO API לצורך הצגת גזעים, תתי-גזעים וגלריות תמונות.
 
-### איך לחיצה מובילה לעמוד
-כאשר המשתמש לוחץ על כפתור המעבר לעמוד הגזע הנבחר ב-`ExplorerPage` (או על קישור ניווט), מופעלת פונקציית `navigate` מתוך `useNavigate` (המוגדרת ב-`src/router.tsx`, סביב `navigate` ב-`BrowserRouter` / `MemoryRouter`). פונקציה זו מעדכנת את הכתובת באמצעות `window.history.pushState` ומעדכנת את ה-`state` של הנתיב הנוכחי ב-`RouterContext` מבלי לרענן את הדף מחדש.
+## 2. ניתוב (Routing) ו-404 Fallback
+* הראוטים המרכזיים מוגדרים ב-`src/App.tsx`:
+  * `/` — דף הנחיתה (`LandingPage`), מקבל `totalBreeds`, `totalSubBreeds` ו-`loading`.
+  * `/explorer` — קטלוג הגזעים והלשוניות (`ExplorerPage`), מקבל `breedsMap`, `loadingBreeds`, `error`, `favorites` ו-`onToggleFavorite`.
+  * `/breed/:name` — עמוד פרטי גזע (`BreedDetailsPage`). קיימת הגדרה **אחת בלבד** של הראוט ללא props עודפים.
+  * Fallback ל-404 — הפניה ל-`NotFoundPage` עבור נתיבים שאינם קיימים.
+* **הערה על התאמת שם הפרמטר:** יש לוודא שב-`src/App.tsx` מוגדר `:name` (ולא `:breed`) כך שיתאים לקריאת `useParams<{ name: string }>()` ב-`src/pages/BreedDetailsPage.tsx`.
 
-קומפוננטת `Routes` ב-`src/router.tsx` עוברת על רכיבי ה-`Route` שהוגדרו ב-`src/App.tsx` (`/` עבור `LandingPage`, `/explorer` עבור `ExplorerPage`, `/breed/:name` עבור `BreedDetailsPage`, ו-`*` עבור `NotFoundPage`). עבור `/breed/:name`, פונקציית `matchPath` מזהה את התבנית ומחלצת את הפרמטר `:name` (למשל `husky`). בתוך `BreedDetailsPage.tsx`, `useParams` קורא את `name`, ו-`useEffect` מפעיל `fetchBreedImages` כדי לשלוף ולהציג תמונות של הגזע. אם ה-URL אינו תואם לאף נתיב מוגדר, `Routes` מרנדרת את עמוד ה-404 (`NotFoundPage`).
+### איך לחיצה מובילה לעמוד פרטי הגזע (זרימת הניווט)
+1. **טריגר לחיצה (`src/pages/ExplorerPage.tsx`):** לחיצה על כפתור המעבר לגזע (למשל `"עמוד הגזע (boxer)"`) מפעילה `navigate('/breed/boxer')` ומשנה את ה-URL.
+2. **זיהוי הנתיב (`src/App.tsx`, שורה 111):** הראוטר מתאים את הנתיב ל-`<Route path="/breed/:name" element={<BreedDetailsPage />} />` ומרנדר את `BreedDetailsPage`.
+3. **קריאת הפרמטר וטעינת התמונות (`src/pages/BreedDetailsPage.tsx`, שורות 6–28):** `useParams<{ name: string }>()` שולף את שם הגזע מה-URL, ובתוך `useEffect` מתבצעת קריאה ל-`fetchBreedImages(name.toLowerCase(), '', 8)` להצגת התמונות מה-API.
+4. **עמוד 404 (`src/App.tsx` ו-`src/pages/NotFoundPage.tsx`):** פנייה לנתיב שאינו תואם אף `<Route>` נופלת לראוט ה-fallback ומציגה את `NotFoundPage`.
 
-*(עדכן כאן את מספרי השורות המדויקים לאחר ההדבקה: למשל `src/router.tsx` שורות `50-55` עבור `navigate`, `src/router.tsx` שורות `85-102` עבור `Routes`, `src/App.tsx` עבור הגדרת ה-`Route`s, ו-`src/pages/BreedDetailsPage.tsx` שורות `10-30` עבור קריאת `name` ושליפת התמונות).*
+## 3. יישור Props וטיפוסים ב-TypeScript (`TS2322` / `TS2552`)
+* **`LandingPage` (`src/pages/LandingPage.tsx`):** מגדיר `LandingPageProps` עם `totalBreeds: number`, `totalSubBreeds: number` ו-`loading: boolean`. אין להשאיר בתוכו חישובי `useMemo` שתלויים ב-`breedsMap`.
+* **`App` (`src/App.tsx`):** מחשב בתוך הקומפוננטה גם `totalBreeds` וגם `totalSubBreeds` באמצעות `useMemo` על בסיס `breedsMap`.
+* **`BreedDetailsPage` (`src/pages/BreedDetailsPage.tsx`):** אינו מקבל props חיצוניים, ולכן הראוט שלו ב-`src/App.tsx` נקי מ-`breedsMap`, `loadingBreeds`, `favorites` ו-`onToggleFavorite`.
+* **סגירת JSX ב-`src/App.tsx`:** הוסרו כפילויות של ראוט `/breed/:breed` ותגים/סוגריים יתומים (`}` ו-`/>`) לאחר מחיקת הראוט הכפול.
 
----
+## 4. תצורת בדיקות Vitest ויישור סלקטורים
+* ב-`vite.config.ts` / `vitest.config.ts` מוגדר `setupFiles` באמצעות `path.resolve(__dirname, 'src/tests/setup.ts')` כדי למנוע חיפוש שגוי בתיקיית האב.
+* ב-`src/tests/App.test.tsx` הסלקטורים מותאמים ל-DOM הנוכחי:
+  * `role="tablist"` עם השם `/קטגוריות גזעים/i` (או עדכון ה-`aria-label` ב-`ExplorerPage`).
+  * בדיקת כותרת הגזע הפעיל מתוך `.gallery-toolbar h2` (או הוספת `.selected-breed-title` לקומפוננטה).
 
-## משימה 3: TypeScript — `ExplorerPageProps` ו-`FavoriteButtonProps`
+## 5. סנכרון Git ו-Push ל-`origin/main`
+כאשר `main` המקומי ו-`origin/main` מפוצלים:
 
-### מה מגדיר `ExplorerPageProps` (`ExplorerPage.tsx:10`)
-`ExplorerPageProps` הוא `interface` ב-TypeScript שמגדיר את ה"חוזה" (הטיפוסים והשמות) של ה-`props` שמשתמשת בהם קומפוננטת `ExplorerPage`:
-- `breedsMap: BreedsMap` — מילון של שמות גזעים למערך תתי-הגזעים שלהם.
-- `loadingBreeds: boolean` — מציין האם רשימת הגזעים עדיין בטעינה.
-- `error: string | null` — הודעת שגיאה אם הטעינה נכשלה, או `null` כשאין שגיאה.
-- בנוסף, `favorites: string[]` ו-`onToggleFavorite: (breed: string) => void` לניהול הגזעים המועדפים.
-
-### מה קורה אם מעבירים `prop` מטיפוס לא נכון
-אם בקומפוננטת האב מעבירים `prop` מטיפוס שגוי (למשל `totalBreeds="108"` במקום `number`, או `onToggleFavorite="notAFunction"` במקום פונקציה), מהדר TypeScript (`tsc` / Vite / VS Code) מזהה את חוסר ההתאמה בזמן הקומפילציה/עריכה ומציג שגיאת טיפוסים (Type Error), מה שמונע באגים בזמן ריצה עוד לפני שהקוד עולה.
-
-### `interface` ל-`props` של כפתור המועדפים (`FavoriteButton`)
-```ts
-export interface FavoriteButtonProps {
-  breed: string;
-  isFavorite: boolean;
-  onToggleFavorite: (breed: string) => void;
-}
+```powershell
+git fetch origin
+git log --oneline origin/main..HEAD
+git log --oneline HEAD..origin/main
