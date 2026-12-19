@@ -250,6 +250,9 @@ export default function ExplorerPage({
       <button type="button" className="btn-secondary" onClick={handleRefreshImages}>
         🔄 טען תמונות חדשות
       </button>
+      <button type="button" className="btn-secondary" onClick={() => navigate(`/breed/${selectedBreed}`)}>
+      לעמוד הגזע ({selectedBreed})
+    </button>
     </div>
   </div>
   {/* ...images-grid */}

@@ -57,6 +57,8 @@ export default function App() {
       <Navbar totalBreeds={totalBreeds} />
       <main className="main-content">
         <Routes>
+          <Route path="/breed/:name" element={<BreedDetailsPage />} />
+          <Route path="*" element={<NotFoundPage />} />
           <Route
             path="/"
             element={
